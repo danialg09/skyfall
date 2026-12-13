@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # ==========================================
   # 1. ИНФРАСТРУКТУРА
@@ -44,6 +42,13 @@ services:
     image: confluentinc/cp-kafka:7.4.0
     depends_on:
       - zookeeper
+    restart: on-failure
+    healthcheck:
+        test: [ "CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1" ]
+        interval: 10s
+        timeout: 5s
+        retries: 10
+        start_period: 20s
     ports:
       - "9092:9092"
     environment:
@@ -63,9 +68,12 @@ services:
     ports:
       - "8081:8080"
     depends_on:
-      - postgres-bank
-      - redis
-      - kafka
+      postgres-bank:
+        condition: service_started
+      redis:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-bank:5432/bank_db
       SPRING_DATA_REDIS_HOST: redis
@@ -78,10 +86,14 @@ services:
     ports:
       - "8082:8080"
     depends_on:
-      - postgres-hotel
-      - redis
-      - mongodb
-      - kafka
+      postgres-hotel:
+        condition: service_started
+      redis:
+        condition: service_started
+      mongodb:
+        condition: service_started
+      kafka:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-hotel:5432/hotel_db
       SPRING_DATA_REDIS_HOST: redis
